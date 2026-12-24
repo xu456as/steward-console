@@ -4,3 +4,7 @@ dist-ssr
 *.local
 .DS_Store
 *.log
+.env
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm

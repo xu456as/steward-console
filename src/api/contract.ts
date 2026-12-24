@@ -8,13 +8,13 @@ import type {
   ExpertDetail,
   ExpertSummary,
   ExtractConceptsResult,
-  McpServer,
+  OpenMetadataDataset,
+  OpenMetadataDomain,
   SchemaInferingConflict,
   SchemaInferingInput,
   SendMessageResult,
   TaskDetail,
   TaskSummary,
-  TaskTemplate,
 } from '@/types'
 
 export interface ConsoleApi {
@@ -30,16 +30,15 @@ export interface ConsoleApi {
   getBriefingPreview(expertId: string): Promise<BriefingContent>
   getBriefingMockup(expertId: string): Promise<TaskDetail>
   createSchemaInfering(expertId: string): Promise<TaskSummary>
+  listOpenMetadataDomains(): Promise<OpenMetadataDomain[]>
+  listOpenMetadataDatasets(domainId: string): Promise<OpenMetadataDataset[]>
   getSchemaInferingPreview(
     expertId: string,
-    connectorIds: string[],
+    datasetIds: string[],
   ): Promise<SchemaInferingConflict[]>
   applySchemaInfering(expertId: string, input: SchemaInferingInput): Promise<ExpertDetail>
   listConnectors(): Promise<ConnectorMetadata[]>
   createConnector(input: ConnectorMetadataInput): Promise<ConnectorMetadata>
   updateConnector(connectorId: string, input: ConnectorMetadataInput): Promise<ConnectorMetadata>
   setConnectorPublished(connectorId: string, published: boolean): Promise<ConnectorMetadata>
-  listTaskTemplates(): Promise<TaskTemplate[]>
-  listMcpServers(): Promise<McpServer[]>
-  setMcpServerPublished(serverId: string, published: boolean): Promise<McpServer>
 }

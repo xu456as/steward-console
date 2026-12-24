@@ -5,21 +5,38 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build",
+    "dev:full": "concurrently -n server,web -c blue,magenta \"npm run dev:server\" \"VITE_USE_MOCK=false npm run dev:web\"",
+    "dev:server": "tsx watch --tsconfig server/tsconfig.json server/src/index.ts",
+    "dev:web": "vite",
+    "start:server": "tsx --tsconfig server/tsconfig.json server/src/index.ts",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit && tsc -p server/tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run test"
   },
   "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "fastify": "^5.12.10",
     "lucide-vue-next": "^0.577.0",
+    "node-sql-parser": "^5.4.0",
+    "pg": "^8.23.1",
     "pinia": "^3.0.4",
     "vue": "^3.5.47",
-    "vue-router": "^4.6.5"
+    "vue-router": "^4.6.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
     "@vitejs/plugin-vue": "^5.2.4",
+    "@vue/test-utils": "^2.6.0",
+    "concurrently": "^10.1.0",
+    "jsdom": "^31.3.0",
+    "tsx": "^4.23.16",
     "typescript": "~5.9.3",
     "vite": "^6.4.6",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.4.2"
   }
 }

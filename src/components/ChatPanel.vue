@@ -8,19 +8,13 @@ import {
   Loader2,
   Plug,
   Send,
-  Server,
   ShieldCheck,
   User,
 } from 'lucide-vue-next'
 import { useConsoleStore } from '@/stores/console'
-import type {
-  ConnectorMetadata,
-  McpServer,
-  McpServerTransport,
-  TaskDetail,
-} from '@/types'
+import type { ConnectorMetadata, TaskDetail } from '@/types'
 
-type MentionCategory = 'connector' | 'mcp'
+type MentionCategory = 'connector'
 
 interface MentionState {
   start: number
@@ -49,12 +43,6 @@ const mentionCategories: Array<{
     description: 'Published metadata catalog entries',
     icon: Plug,
   },
-  {
-    key: 'mcp',
-    title: 'MCP Server',
-    description: 'Published internal tools and APIs',
-    icon: Server,
-  },
 ]
 
 const props = defineProps<{
@@ -77,9 +65,6 @@ const canSend = computed(() => editorHasContent.value && !sending.value)
 
 const publishedConnectors = computed(() =>
   store.connectors.filter((connector) => connector.published),
-)
-const publishedMcpServers = computed(() =>
-  store.mcpServers.filter((server) => server.published),
 )
 
 const filteredCategories = computed(() => {
@@ -108,39 +93,22 @@ const filteredMentionConnectors = computed(() => {
   )
 })
 
-const filteredMcpServers = computed(() => {
-  const state = mention.value
-  if (!state || state.category !== 'mcp') return []
-  const query = state.query.trim().toLowerCase()
-  if (!query) return publishedMcpServers.value
-  return publishedMcpServers.value.filter(
-    (server) =>
-      server.name.toLowerCase().includes(query) ||
-      server.id.toLowerCase().includes(query) ||
-      server.description.toLowerCase().includes(query) ||
-      server.tools.some((tool) => tool.name.toLowerCase().includes(query)),
-  )
-})
-
 const mentionOpen = computed(() => mention.value !== null)
 const mentionLoading = computed(() => {
   const category = mention.value?.category
   if (category === 'connector') return store.connectorsLoading && !store.connectorsLoaded
-  if (category === 'mcp') return store.mcpServersLoading && !store.mcpServersLoaded
   return false
 })
 const mentionLoadError = computed(() => {
   const category = mention.value?.category
   if (category === 'connector' && !store.connectorsLoaded) return store.connectorsError
-  if (category === 'mcp' && !store.mcpServersLoaded) return store.mcpServersError
   return null
 })
 const mentionOptionCount = computed(() => {
   const state = mention.value
   if (!state) return 0
   if (!state.category) return filteredCategories.value.length
-  if (state.category === 'connector') return filteredMentionConnectors.value.length
-  return filteredMcpServers.value.length
+  return filteredMentionConnectors.value.length
 })
 const activeMentionOptionId = computed(() => {
   const state = mention.value
@@ -149,12 +117,8 @@ const activeMentionOptionId = computed(() => {
     const category = filteredCategories.value[activeIndex.value]
     return category ? `mention-category-${category.key}` : undefined
   }
-  if (state.category === 'connector') {
-    const connector = filteredMentionConnectors.value[activeIndex.value]
-    return connector ? `mention-option-${connector.id}` : undefined
-  }
-  const server = filteredMcpServers.value[activeIndex.value]
-  return server ? `mention-option-mcp-${server.id}` : undefined
+  const connector = filteredMentionConnectors.value[activeIndex.value]
+  return connector ? `mention-option-${connector.id}` : undefined
 })
 
 interface MessagePart {
@@ -181,12 +145,6 @@ function linkifyParts(content: string): MessagePart[] {
   return parts.length > 0 ? parts : [{ type: 'text', text: content }]
 }
 
-function transportLabel(transport: McpServerTransport): string {
-  if (transport === 'http') return 'Streamable HTTP'
-  if (transport === 'sse') return 'SSE'
-  return 'Stdio'
-}
-
 async function scrollToBottom(): Promise<void> {
   await nextTick()
   const el = scrollEl.value
@@ -199,19 +157,10 @@ function ensureMentionData(category?: MentionCategory): void {
       void store.ensureConnectors()
     }
   }
-  if (!category || category === 'mcp') {
-    if (!store.mcpServersLoaded && !store.mcpServersLoading) {
-      void store.ensureMcpServers()
-    }
-  }
 }
 
 function retryMentionLoad(): void {
-  if (mention.value?.category === 'mcp') {
-    void store.ensureMcpServers(true)
-  } else {
-    void store.ensureConnectors(true)
-  }
+  void store.ensureConnectors(true)
 }
 
 /* Rich-text editor helpers */
@@ -220,12 +169,9 @@ function serializeNode(node: Node): string {
   if (node.nodeType !== Node.ELEMENT_NODE) return ''
   const el = node as HTMLElement
   if (el.classList.contains('reference-chip')) {
-    const category = el.dataset.refCategory
     const name = el.dataset.refName ?? ''
     const id = el.dataset.refId ?? ''
-    return category === 'connector'
-      ? `@Connector "${name}" (${id})`
-      : `@MCP Server "${name}" (${id})`
+    return `@OpenMetadata "${name}" (${id})`
   }
   if (el.tagName === 'BR') return '\n'
   return Array.from(el.childNodes).map(serializeNode).join('')
@@ -469,16 +415,6 @@ function selectConnector(connector: ConnectorMetadata): void {
   })
 }
 
-function selectMcpServer(server: McpServer): void {
-  insertReference({
-    key: `mcp:${server.id}`,
-    category: 'mcp',
-    id: server.id,
-    name: server.name,
-    meta: `${transportLabel(server.transport)} · ${server.tools.length} APIs`,
-  })
-}
-
 function confirmActiveMention(): void {
   const state = mention.value
   if (!state) return
@@ -487,13 +423,8 @@ function confirmActiveMention(): void {
     if (category) chooseCategory(category.key)
     return
   }
-  if (state.category === 'connector') {
-    const connector = filteredMentionConnectors.value[activeIndex.value]
-    if (connector) selectConnector(connector)
-    return
-  }
-  const server = filteredMcpServers.value[activeIndex.value]
-  if (server) selectMcpServer(server)
+  const connector = filteredMentionConnectors.value[activeIndex.value]
+  if (connector) selectConnector(connector)
 }
 
 async function handleSend(): Promise<void> {
@@ -674,21 +605,13 @@ onBeforeUnmount(() => {
               </button>
               <span class="mention-list__header-title">
                 <component
-                  :is="
-                    mention.category === 'connector'
-                      ? Plug
-                      : mention.category === 'mcp'
-                        ? Server
-                        : AtSign
-                  "
+                  :is="mention.category === 'connector' ? Plug : AtSign"
                   :size="13"
                 />
                 {{
                   mention.category === 'connector'
                     ? 'Reference OpenMetadata'
-                    : mention.category === 'mcp'
-                      ? 'Reference an MCP server'
-                      : 'Reference a source'
+                    : 'Reference a source'
                 }}
               </span>
             </div>
@@ -802,64 +725,6 @@ onBeforeUnmount(() => {
               </button>
             </div>
           </template>
-
-          <template v-else>
-            <div v-if="mentionLoading" class="mention-list__state">
-              <Loader2 :size="14" class="spin" />
-              Loading MCP servers…
-            </div>
-            <div v-else-if="mentionLoadError" class="mention-list__state">
-              <AlertCircle :size="14" />
-              <span>Unable to load MCP servers.</span>
-              <button type="button" class="mention-list__retry" @click="retryMentionLoad">
-                Retry
-              </button>
-            </div>
-            <div v-else-if="filteredMcpServers.length === 0" class="mention-list__state">
-              <span v-if="publishedMcpServers.length === 0">
-                No published MCP servers yet. Publish servers in MCP Server first.
-              </span>
-              <span v-else>No published MCP servers match “{{ mention.query }}”.</span>
-            </div>
-            <div
-              v-else
-              id="mention-listbox"
-              ref="mentionListEl"
-              class="mention-list__items"
-              role="listbox"
-              aria-label="Published MCP servers"
-            >
-              <button
-                v-for="(server, index) in filteredMcpServers"
-                :id="`mention-option-mcp-${server.id}`"
-                :key="server.id"
-                type="button"
-                role="option"
-                class="mention-item"
-                :class="{ 'is-active': index === activeIndex }"
-                :aria-selected="index === activeIndex"
-                @mouseenter="activeIndex = index"
-                @mousedown.prevent="selectMcpServer(server)"
-              >
-                <span class="mention-item__avatar mention-avatar--mcp" aria-hidden="true">
-                  <Server :size="15" />
-                </span>
-                <span class="mention-item__body">
-                  <span class="mention-item__top">
-                    <span class="mention-item__name">{{ server.name }}</span>
-                    <span class="mention-item__type mention-type--mcp">
-                      {{ transportLabel(server.transport) }}
-                    </span>
-                  </span>
-                  <span class="mention-item__bottom">
-                    <code class="mention-item__id">{{ server.id }}</code>
-                    <span class="mention-item__sep" aria-hidden="true">·</span>
-                    <span class="mention-item__layer">{{ server.tools.length }} APIs</span>
-                  </span>
-                </span>
-              </button>
-            </div>
-          </template>
         </div>
 
         <div class="composer">
@@ -898,7 +763,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="composer-meta">
         <p class="composer__hint">
-          Enter to send · Shift + Enter for a new line · @ to reference OpenMetadata or MCP server
+          Enter to send · Shift + Enter for a new line · @ to reference OpenMetadata
         </p>
       </div>
     </div>

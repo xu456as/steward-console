@@ -64,7 +64,7 @@ function closeBriefingModal(): void {
 function openInferingWizard(): void {
   if (!expert.value) return
   showInferingWizard.value = true
-  void store.ensureConnectors()
+  void store.ensureOpenMetadataDomains()
 }
 
 function closeInferingWizard(): void {

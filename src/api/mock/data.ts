@@ -3,11 +3,11 @@ import type {
   ChatMessage,
   ConnectorMetadata,
   ExpertDetail,
-  McpServer,
+  OpenMetadataDataset,
+  OpenMetadataDomain,
   TaskDetail,
   TaskMetrics,
   TaskSummary,
-  TaskTemplate,
 } from '@/types'
 
 const now = new Date().toISOString()
@@ -581,106 +581,6 @@ export const connectorFixtures: ConnectorMetadata[] = [
   },
 ]
 
-export const mcpServerFixtures: McpServer[] = [
-  {
-    id: 'spark-job-builder',
-    name: 'Spark Job Builder',
-    description:
-      'Creates, validates, and submits Apache Spark jobs to the company data platform. Lets agents turn a reviewed job specification into a scheduled Spark job.',
-    owner: 'Data Platform Team',
-    endpoint: 'https://mcp.internal.example.com/spark-job-builder',
-    transport: 'http',
-    version: '1.4.0',
-    published: true,
-    tools: [
-      {
-        name: 'create_spark_job',
-        method: 'POST',
-        path: '/api/spark/jobs',
-        description:
-          'Create a Spark job from a job name, language, entry point, and resource profile.',
-      },
-      {
-        name: 'run_spark_job',
-        method: 'POST',
-        path: '/api/spark/jobs/{jobId}/run',
-        description: 'Trigger an on-demand run for an existing Spark job.',
-      },
-      {
-        name: 'get_spark_job',
-        method: 'GET',
-        path: '/api/spark/jobs/{jobId}',
-        description: 'Read the configuration, schedule, and latest run status of a Spark job.',
-      },
-      {
-        name: 'list_spark_jobs',
-        method: 'GET',
-        path: '/api/spark/jobs',
-        description: 'List Spark jobs owned by the current team or filtered by tag.',
-      },
-    ],
-    updatedAt: now,
-  },
-  {
-    id: 'loan-core-service',
-    name: 'Loan Core Service',
-    description:
-      'Exposes read-only loan servicing capabilities so agents can inspect loan accounts, repayment schedules, and fee calculations.',
-    owner: 'Lending Core Squad',
-    endpoint: 'https://mcp.internal.example.com/loan-core',
-    transport: 'http',
-    version: '2.1.0',
-    published: true,
-    tools: [
-      {
-        name: 'get_loan_account',
-        method: 'GET',
-        path: '/api/loans/{loanId}',
-        description: 'Fetch principal, rate, maturity, and current balance for a loan account.',
-      },
-      {
-        name: 'get_repayment_schedule',
-        method: 'GET',
-        path: '/api/loans/{loanId}/schedule',
-        description: 'Return the amortization schedule and next scheduled installment.',
-      },
-      {
-        name: 'calculate_prepayment_fee',
-        method: 'POST',
-        path: '/api/loans/prepayment-fee',
-        description: 'Estimate the prepayment fee for a given payoff date and amount.',
-      },
-    ],
-    updatedAt: now,
-  },
-  {
-    id: 'notification-gateway',
-    name: 'Notification Gateway',
-    description:
-      'Sends approved notifications through internal channels. Useful for workflow agents that need to hand off results to a person or team.',
-    owner: 'Workplace Platform Team',
-    endpoint: 'https://mcp.internal.example.com/notifications',
-    transport: 'sse',
-    version: '1.0.3',
-    published: false,
-    tools: [
-      {
-        name: 'send_chat_message',
-        method: 'POST',
-        path: '/api/notifications/chat',
-        description: 'Send a message to an approved internal chat channel or user.',
-      },
-      {
-        name: 'send_email',
-        method: 'POST',
-        path: '/api/notifications/email',
-        description: 'Send a templated email notification to a distribution list.',
-      },
-    ],
-    updatedAt: now,
-  },
-]
-
 export const briefingFixtures: Record<string, Omit<BriefingContent, 'generatedAt'>> = {
   loan: {
     expertId: 'loan',
@@ -779,157 +679,6 @@ export function createBriefingForExpert(expert: ExpertDetail): BriefingContent {
   }
 }
 
-export const taskTemplateFixtures: TaskTemplate[] = [
-  {
-    id: 'excel-generator',
-    name: 'Excel Generator',
-    category: 'Reporting & Spreadsheets',
-    tagline: 'Turn structured requests into reviewed, formula-ready workbooks.',
-    summary:
-      'The template agent clarifies the workbook you expect — sheet layout, formulas, formatting, and data sources — then builds and validates the Excel output step by step.',
-    role: 'analyst',
-    systems: ['Microsoft Excel', 'SharePoint / OneDrive', 'Internal reporting data sources'],
-    skills: [
-      'Spreadsheet modeling',
-      'Formula design (lookup, aggregation, pivots)',
-      'Data validation and formatting conventions',
-    ],
-    deliverables: [
-      'Reviewed Excel workbook with requested sheets',
-      'Documented formulas and calculation logic',
-      'Validation checklist and stated assumptions',
-    ],
-  },
-  {
-    id: 'invoice-settlement',
-    name: 'Invoice Settlement',
-    category: 'Finance Operations',
-    tagline: 'Reconcile invoices against purchase orders and prepare settlement actions.',
-    summary:
-      'The template agent confirms the settlement scope, matches invoice details against approved records, flags discrepancies, and advances toward an approval-ready settlement package.',
-    role: 'analyst',
-    systems: [
-      'ERP / Accounts Payable system',
-      'Procurement / PO platform',
-      'Bank or treasury portal',
-      'Document management repository',
-    ],
-    skills: [
-      'Accounts payable reconciliation',
-      'Three-way matching (PO, receipt, invoice)',
-      'Tax and payment-term checks',
-      'Exception handling policies',
-    ],
-    deliverables: [
-      'Reconciled invoice settlement list',
-      'Exception and discrepancy report',
-      'Approval-ready settlement summary',
-    ],
-  },
-  {
-    id: 'meeting-coordinator',
-    name: 'Meeting Coordinator',
-    category: 'Coordination',
-    tagline: 'Plan, schedule, and prepare meetings with the right participants.',
-    summary:
-      'The template agent confirms the meeting objective and constraints, gathers availability, prepares the agenda and materials, and coordinates invitations and follow-ups.',
-    role: 'technician',
-    systems: [
-      'Calendar and scheduling platform',
-      'Email / messaging client',
-      'Video conferencing tool',
-      'Shared document workspace',
-    ],
-    skills: [
-      'Calendar and time-zone coordination',
-      'Agenda drafting and minute taking',
-      'Stakeholder communication etiquette',
-    ],
-    deliverables: [
-      'Confirmed invitation and participant list',
-      'Agenda and pre-read material links',
-      'Meeting notes and action-item follow-up',
-    ],
-  },
-  {
-    id: 'spark-job-generation',
-    name: 'Spark Job Generation',
-    category: 'Data Engineering',
-    tagline: 'Generate, review, and package a production-minded Spark job.',
-    summary:
-      'The template agent confirms input/output contracts, transformation logic, and runtime constraints, then generates Spark code together with configuration and validation guidance.',
-    role: 'technician',
-    systems: [
-      'Apache Spark cluster / job platform',
-      'Data lake or warehouse catalog',
-      'Version control (Git)',
-      'CI/CD pipeline',
-    ],
-    skills: [
-      'PySpark or Scala Spark development',
-      'Partitioning and performance tuning',
-      'Data quality checks and idempotency',
-      'Deployment and monitoring basics',
-    ],
-    deliverables: [
-      'Review-ready Spark job code and configuration',
-      'Input/output schema mapping and assumptions',
-      'Test and validation plan with run instructions',
-    ],
-  },
-  {
-    id: 'boilerplate-change-request',
-    name: 'Boilerplate Change Request Setup',
-    category: 'Engineering Workflow',
-    tagline: 'Prepare a complete, consistent change request package.',
-    summary:
-      'The template agent confirms change scope, risk, and required approvals, then assembles a structured change request covering impact, rollback, and validation.',
-    role: 'technician',
-    systems: [
-      'ITSM / change management tool',
-      'Version control and release pipeline',
-      'Service catalog / CMDB',
-      'Approval workflow tool',
-    ],
-    skills: [
-      'Change management process',
-      'Impact and risk assessment',
-      'Release and rollback planning',
-      'Stakeholder approval routing',
-    ],
-    deliverables: [
-      'Standardized change request record',
-      'Impact, risk, and rollback assessment',
-      'Validation and approval checklist',
-    ],
-  },
-  {
-    id: 'marketplace-procurement-manifest',
-    name: 'Marketplace Procurement Manifest Setup',
-    category: 'Procurement',
-    tagline: 'Assemble a validated procurement manifest for marketplace orders.',
-    summary:
-      'The template agent confirms requested items, quantities, vendor constraints, and delivery needs, then prepares a complete procurement manifest ready for submission.',
-    role: 'technician',
-    systems: [
-      'Procurement / marketplace portal',
-      'Vendor catalog and contract repository',
-      'Budget / cost-center system',
-      'Approval workflow tool',
-    ],
-    skills: [
-      'Procurement request composition',
-      'Vendor and contract term checks',
-      'Budget coding and approval rules',
-    ],
-    deliverables: [
-      'Submission-ready procurement manifest',
-      'Vendor and pricing comparison summary',
-      'Budget and approval routing checklist',
-    ],
-  },
-]
-
 export function buildTaskDetail(fixture: (typeof taskFixtures)[number]): TaskDetail {
   return {
     summary: { ...fixture.summary },
@@ -938,3 +687,7 @@ export function buildTaskDetail(fixture: (typeof taskFixtures)[number]): TaskDet
     briefing: null,
   }
 }
+
+
+export const openMetadataDomainFixtures: OpenMetadataDomain[] = []
+export const openMetadataDatasetFixtures: OpenMetadataDataset[] = []

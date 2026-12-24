@@ -50,7 +50,6 @@ export interface CreateExpertInput {
 export interface CreateTaskInput {
   requirement?: string
   expertId?: string
-  templateId?: string
 }
 
 export interface CreateTaskResult {
@@ -125,8 +124,40 @@ export interface SchemaInferingResolution {
   userMeaning?: string
 }
 
+export type OpenMetadataDomainType = 'Aggregate' | 'Consumer-aligned' | 'Source-aligned'
+
+export interface OpenMetadataDomain {
+  id: string
+  name: string
+  fullyQualifiedName: string
+  description: string
+  domainType: OpenMetadataDomainType
+  owner: string
+  parentId: string | null
+  datasetCount: number
+  children: OpenMetadataDomain[]
+}
+
+export type OpenMetadataDatasetType = 'Table' | 'View' | 'Topic' | 'Dashboard'
+
+export interface OpenMetadataDataset {
+  id: string
+  name: string
+  fullyQualifiedName: string
+  domainId: string
+  domainPath: string[]
+  entityType: OpenMetadataDatasetType
+  serviceName: string
+  serviceType: string
+  description: string
+  owner: string
+  columnCount: number
+  columns: string[]
+  updatedAt: string
+}
+
 export interface SchemaInferingInput {
-  connectorIds: string[]
+  datasetIds: string[]
   resolutions: SchemaInferingResolution[]
 }
 
@@ -145,40 +176,4 @@ export interface ConnectorMetadataInput {
   domain: string
   subDomain: string
   published: boolean
-}
-
-export type McpServerTransport = 'http' | 'sse' | 'stdio'
-
-export interface McpServerTool {
-  name: string
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE'
-  path: string
-  description: string
-}
-
-export interface McpServer {
-  id: string
-  name: string
-  description: string
-  owner: string
-  endpoint: string
-  transport: McpServerTransport
-  version: string
-  published: boolean
-  tools: McpServerTool[]
-  updatedAt: string
-}
-
-export type TemplateRole = 'technician' | 'analyst'
-
-export interface TaskTemplate {
-  id: string
-  name: string
-  category: string
-  tagline: string
-  summary: string
-  role: TemplateRole
-  systems: string[]
-  skills: string[]
-  deliverables: string[]
 }

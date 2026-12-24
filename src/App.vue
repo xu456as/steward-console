@@ -1,17 +1,28 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { RotateCw } from 'lucide-vue-next'
 import TopBar from '@/components/TopBar.vue'
 import SideNav from '@/components/SideNav.vue'
 import { useConsoleStore } from '@/stores/console'
+import { useHealthStore } from '@/stores/health'
 
+const route = useRoute()
 const store = useConsoleStore()
+const healthStore = useHealthStore()
+const showSideNav = computed(() => route.name !== 'task')
 
 onMounted(() => {
+  healthStore.startPolling()
   void store.init()
 })
 
+onBeforeUnmount(() => {
+  healthStore.stopPolling()
+})
+
 function retryInit() {
+  void healthStore.checkHealth()
   void store.init()
 }
 </script>
@@ -20,7 +31,7 @@ function retryInit() {
   <div class="app-shell">
     <TopBar />
     <div class="app-body">
-      <SideNav />
+      <SideNav v-if="showSideNav" />
       <main class="app-main">
         <div v-if="store.initError" class="init-error panel" role="alert">
           <p class="init-error__title">Unable to load the workspace</p>

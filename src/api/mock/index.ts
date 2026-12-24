@@ -12,13 +12,13 @@ import type {
   ExpertSummary,
   ExtractConceptsResult,
   GlossaryEntry,
-  McpServer,
+  OpenMetadataDataset,
+  OpenMetadataDomain,
   SchemaInferingConflict,
   SchemaInferingInput,
   SendMessageResult,
   TaskDetail,
   TaskSummary,
-  TaskTemplate,
 } from '@/types'
 import {
   briefingMockupFixtures,
@@ -27,10 +27,10 @@ import {
   createBriefingForExpert,
   expertFixtures,
   glossaryTermsByExpertId,
-  mcpServerFixtures,
+  openMetadataDatasetFixtures,
+  openMetadataDomainFixtures,
   schemaInferingNewMeanings,
   taskFixtures,
-  taskTemplateFixtures,
 } from './data'
 
 const experts = new Map<string, ExpertDetail>()
@@ -55,9 +55,29 @@ for (const fixture of connectorFixtures) {
   connectors.set(fixture.id, structuredClone(fixture))
 }
 
-const mcpServers = new Map<string, McpServer>()
-for (const fixture of mcpServerFixtures) {
-  mcpServers.set(fixture.id, structuredClone(fixture))
+const openMetadataDomains: OpenMetadataDomain[] = structuredClone(openMetadataDomainFixtures)
+const openMetadataDatasets: OpenMetadataDataset[] = structuredClone(openMetadataDatasetFixtures)
+
+function findOpenMetadataDomain(
+  nodes: OpenMetadataDomain[],
+  domainId: string,
+): OpenMetadataDomain | null {
+  for (const node of nodes) {
+    if (node.id === domainId) return node
+    const nested = findOpenMetadataDomain(node.children, domainId)
+    if (nested) return nested
+  }
+  return null
+}
+
+function collectDomainSubtreeIds(domain: OpenMetadataDomain): Set<string> {
+  const ids = new Set<string>([domain.id])
+  for (const child of domain.children) {
+    for (const nestedId of collectDomainSubtreeIds(child)) {
+      ids.add(nestedId)
+    }
+  }
+  return ids
 }
 
 const CONNECTOR_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/
@@ -292,17 +312,6 @@ function estimateTokens(text: string): number {
   return Math.max(12, Math.round(text.trim().length / 4))
 }
 
-function composeTemplateReply(template: TaskTemplate, content: string): string {
-  const referenced = findReferencedConnector(content)
-  const connectorPrefix = referenced
-    ? `Referencing the ${referenced.name} connector (${referenced.id}) as the data channel. `
-    : ''
-  return (
-    connectorPrefix +
-    `Within the ${template.name} template, the agent will confirm your expected output and move forward step by step. Share the specific input or outcome you want to focus on next — expected deliverables include ${template.deliverables.join(', ')}.`
-  )
-}
-
 function buildExtractedConcepts(task: TaskDetail): string[] {
   if (task.summary.id === 'briefing-loan') {
     return ['Early Warning Pool']
@@ -441,48 +450,8 @@ export const mockApi: ConsoleApi = {
     await replyDelay(420)
     const requirement = typeof input?.requirement === 'string' ? input.requirement.trim() : ''
     const requestedExpertId = typeof input?.expertId === 'string' ? input.expertId.trim() : ''
-    const templateId = typeof input?.templateId === 'string' ? input.templateId.trim() : ''
 
-    if (templateId) {
-      const template = taskTemplateFixtures.find((item) => item.id === templateId)
-      if (!template) {
-        throw new ApiError(`Task template "${templateId}" was not found.`, 404)
-      }
-
-      const taskId = `task-${Date.now()}-${++taskSequence}`
-      const createdAt = new Date().toISOString()
-      const summary: TaskSummary = {
-        id: taskId,
-        title: template.name,
-        kind: 'task',
-        expertId: template.id,
-        expertName: template.name,
-        createdAt,
-      }
-      const detail: TaskDetail = {
-        summary,
-        metrics: {
-          expertId: template.id,
-          expertName: template.name,
-          glossaryCount: 0,
-          linksCount: 0,
-          tokenUsage: 120,
-        },
-        messages: [
-          {
-            id: `${taskId}-m1`,
-            role: 'agent',
-            content: `Template task started: ${template.name}. ${template.summary} The agent will confirm the output you expect and move forward step by step — share your first goal or input whenever you're ready.`,
-            createdAt,
-          },
-        ],
-        briefing: null,
-      }
-      tasks.set(taskId, detail)
-      return { task: toTaskSummary(detail) }
-    }
-
-    if (!templateId && !requirement && !requestedExpertId) {
+    if (!requirement && !requestedExpertId) {
       throw new ApiError('Provide an expectation or requirement, or select an ontology.', 400)
     }
 
@@ -569,10 +538,7 @@ export const mockApi: ConsoleApi = {
     }
 
     const expert = experts.get(task.summary.expertId)
-    const template = expert
-      ? undefined
-      : taskTemplateFixtures.find((item) => item.id === task.summary.expertId)
-    if (!expert && !template) {
+    if (!expert) {
       throw new ApiError(`Ontology "${task.summary.expertId}" was not found.`, 404)
     }
 
@@ -586,9 +552,7 @@ export const mockApi: ConsoleApi = {
 
     await replyDelay(700)
 
-    const replyText = template
-      ? composeTemplateReply(template, trimmed)
-      : composeAgentReply(expert!, trimmed)
+    const replyText = composeAgentReply(expert, trimmed)
     const agentMessage: ChatMessage = {
       id: `${taskId}-a-${Date.now()}`,
       role: 'agent',
@@ -712,12 +676,29 @@ export const mockApi: ConsoleApi = {
     return toTaskSummary(detail)
   },
 
+  async listOpenMetadataDomains(): Promise<OpenMetadataDomain[]> {
+    await replyDelay(220)
+    return structuredClone(openMetadataDomains)
+  },
+
+  async listOpenMetadataDatasets(domainId: string): Promise<OpenMetadataDataset[]> {
+    const domain = findOpenMetadataDomain(openMetadataDomains, domainId)
+    if (!domain) {
+      throw new ApiError(`OpenMetadata domain "${domainId}" was not found.`, 404)
+    }
+    await replyDelay(180)
+    const subtreeIds = collectDomainSubtreeIds(domain)
+    return structuredClone(
+      openMetadataDatasets.filter((dataset) => subtreeIds.has(dataset.domainId)),
+    )
+  },
+
   async getSchemaInferingPreview(
     expertId: string,
-    connectorIds: string[],
+    datasetIds: string[],
   ): Promise<SchemaInferingConflict[]> {
-    if (!Array.isArray(connectorIds) || connectorIds.length === 0) {
-      throw new ApiError('Select at least one OpenMetadata entry to continue.', 400)
+    if (!Array.isArray(datasetIds) || datasetIds.length === 0) {
+      throw new ApiError('Select at least one OpenMetadata dataset to continue.', 400)
     }
     const expert = findExpert(expertId)
     await replyDelay(450)
@@ -728,8 +709,8 @@ export const mockApi: ConsoleApi = {
     expertId: string,
     input: SchemaInferingInput,
   ): Promise<ExpertDetail> {
-    if (!input?.connectorIds?.length) {
-      throw new ApiError('Select at least one OpenMetadata entry to continue.', 400)
+    if (!input?.datasetIds?.length) {
+      throw new ApiError('Select at least one OpenMetadata dataset to continue.', 400)
     }
     const expert = findExpert(expertId)
     await replyDelay(550)
@@ -830,30 +811,5 @@ export const mockApi: ConsoleApi = {
     }
     connectors.set(connectorId, updated)
     return { ...updated }
-  },
-
-  async listTaskTemplates(): Promise<TaskTemplate[]> {
-    await replyDelay(160)
-    return taskTemplateFixtures.map((template) => structuredClone(template))
-  },
-
-  async listMcpServers(): Promise<McpServer[]> {
-    await replyDelay(150)
-    return Array.from(mcpServers.values()).map((server) => structuredClone(server))
-  },
-
-  async setMcpServerPublished(serverId: string, published: boolean): Promise<McpServer> {
-    await replyDelay(240)
-    const existing = mcpServers.get(serverId)
-    if (!existing) {
-      throw new ApiError(`MCP server "${serverId}" was not found.`, 404)
-    }
-    const updated: McpServer = {
-      ...existing,
-      published: Boolean(published),
-      updatedAt: new Date().toISOString(),
-    }
-    mcpServers.set(serverId, updated)
-    return structuredClone(updated)
   },
 }

@@ -1,56 +1,64 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import TaskView from '@/views/TaskView.vue'
-import ExpertView from '@/views/ExpertView.vue'
-import ConnectorsView from '@/views/ConnectorsView.vue'
-import McpServersView from '@/views/McpServersView.vue'
-import TaskTemplatesView from '@/views/TaskTemplatesView.vue'
+import AgentsView from '@/views/AgentsView.vue'
+import OntologiesView from '@/views/OntologiesView.vue'
+import OpenMetadataView from '@/views/OpenMetadataView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
-      redirect: '/domains/loan',
+      redirect: '/ontologies',
     },
     {
-      path: '/tasks/:taskId',
-      name: 'task',
-      component: TaskView,
+      path: '/ontologies',
+      name: 'ontologies-home',
+      component: OntologiesView,
+    },
+    {
+      path: '/ontologies/:workspaceId',
+      name: 'domain',
+      component: OntologiesView,
     },
     {
       path: '/domains/:domainId',
-      name: 'domain',
-      component: ExpertView,
+      redirect: (to) => `/ontologies/${String(to.params.domainId || '')}`,
     },
     {
       path: '/experts/:expertId',
-      redirect: (to) => `/domains/${String(to.params.expertId ?? '')}`,
+      redirect: (to) => `/ontologies/${String(to.params.expertId || '')}`,
     },
     {
-      path: '/task-templates',
-      name: 'task-templates',
-      component: TaskTemplatesView,
+      path: '/agents',
+      name: 'task',
+      component: AgentsView,
+    },
+    {
+      path: '/tasks/:taskId?',
+      redirect: '/agents',
+    },
+    {
+      path: '/openmetadata',
+      name: 'connectors',
+      component: OpenMetadataView,
     },
     {
       path: '/connectors',
-      name: 'connectors',
-      component: ConnectorsView,
-    },
-    {
-      path: '/mcp-servers',
-      name: 'mcp-servers',
-      component: McpServersView,
+      redirect: '/openmetadata',
     },
     {
       path: '/:pathMatch(.*)*',
-      redirect: '/domains/loan',
+      redirect: '/ontologies',
     },
   ],
   scrollBehavior: () => ({ top: 0 }),
 })
 
-router.afterEach(() => {
-  document.title = 'Steward Console'
+router.afterEach((to) => {
+  document.title =
+    to.name === 'task'
+      ? 'Ask Data · Conversational Data Analytics'
+      : 'Steward Console · Ontology Modeling Studio'
 })
 
 export default router

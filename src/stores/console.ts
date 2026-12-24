@@ -10,12 +10,12 @@ import type {
   CreateTaskResult,
   ExpertDetail,
   ExpertSummary,
-  McpServer,
+  OpenMetadataDataset,
+  OpenMetadataDomain,
   SchemaInferingConflict,
   SchemaInferingInput,
   TaskDetail,
   TaskSummary,
-  TaskTemplate,
 } from '@/types'
 
 function errorMessage(error: unknown): string {
@@ -58,16 +58,13 @@ export const useConsoleStore = defineStore('console', () => {
   const connectorsError = ref<string | null>(null)
   const connectorUpdatingIds = ref<Record<string, boolean>>({})
 
-  const taskTemplates = ref<TaskTemplate[]>([])
-  const taskTemplatesLoaded = ref(false)
-  const taskTemplatesLoading = ref(false)
-  const taskTemplatesError = ref<string | null>(null)
-
-  const mcpServers = ref<McpServer[]>([])
-  const mcpServersLoaded = ref(false)
-  const mcpServersLoading = ref(false)
-  const mcpServersError = ref<string | null>(null)
-  const mcpServerUpdatingIds = ref<Record<string, boolean>>({})
+  const openMetadataDomains = ref<OpenMetadataDomain[]>([])
+  const openMetadataDomainsLoaded = ref(false)
+  const openMetadataDomainsLoading = ref(false)
+  const openMetadataDomainsError = ref<string | null>(null)
+  const openMetadataDatasetsByDomain = ref<Record<string, OpenMetadataDataset[]>>({})
+  const openMetadataDatasetsLoading = ref<Record<string, boolean>>({})
+  const openMetadataDatasetsErrors = ref<Record<string, string | null>>({})
 
   async function init(): Promise<void> {
     if (initialized.value) return
@@ -257,9 +254,9 @@ export const useConsoleStore = defineStore('console', () => {
 
   async function previewSchemaInfering(
     expertId: string,
-    connectorIds: string[],
+    datasetIds: string[],
   ): Promise<SchemaInferingConflict[]> {
-    return api.getSchemaInferingPreview(expertId, connectorIds)
+    return api.getSchemaInferingPreview(expertId, datasetIds)
   }
 
   async function applySchemaInfering(
@@ -285,6 +282,39 @@ export const useConsoleStore = defineStore('console', () => {
     }
   }
 
+  async function ensureOpenMetadataDomains(force = false): Promise<void> {
+    if (openMetadataDomainsLoading.value) return
+    if (openMetadataDomainsLoaded.value && !force) return
+    openMetadataDomainsLoading.value = true
+    openMetadataDomainsError.value = null
+    try {
+      openMetadataDomains.value = await api.listOpenMetadataDomains()
+      openMetadataDomainsLoaded.value = true
+      if (force) {
+        openMetadataDatasetsByDomain.value = {}
+        openMetadataDatasetsErrors.value = {}
+      }
+    } catch (error) {
+      openMetadataDomainsError.value = errorMessage(error)
+    } finally {
+      openMetadataDomainsLoading.value = false
+    }
+  }
+
+  async function ensureOpenMetadataDatasets(domainId: string, force = false): Promise<void> {
+    if (!domainId || openMetadataDatasetsLoading.value[domainId]) return
+    if (openMetadataDatasetsByDomain.value[domainId] && !force) return
+    openMetadataDatasetsLoading.value[domainId] = true
+    openMetadataDatasetsErrors.value[domainId] = null
+    try {
+      openMetadataDatasetsByDomain.value[domainId] = await api.listOpenMetadataDatasets(domainId)
+    } catch (error) {
+      openMetadataDatasetsErrors.value[domainId] = errorMessage(error)
+    } finally {
+      openMetadataDatasetsLoading.value[domainId] = false
+    }
+  }
+
   async function ensureConnectors(force = false): Promise<void> {
     if (connectorsLoading.value) return
     if (connectorsLoaded.value && !force) return
@@ -297,57 +327,6 @@ export const useConsoleStore = defineStore('console', () => {
       connectorsError.value = errorMessage(error)
     } finally {
       connectorsLoading.value = false
-    }
-  }
-
-  async function ensureTaskTemplates(force = false): Promise<void> {
-    if (taskTemplatesLoading.value) return
-    if (taskTemplatesLoaded.value && !force) return
-    taskTemplatesLoading.value = true
-    taskTemplatesError.value = null
-    try {
-      taskTemplates.value = await api.listTaskTemplates()
-      taskTemplatesLoaded.value = true
-    } catch (error) {
-      taskTemplatesError.value = errorMessage(error)
-    } finally {
-      taskTemplatesLoading.value = false
-    }
-  }
-
-  async function ensureMcpServers(force = false): Promise<void> {
-    if (mcpServersLoading.value) return
-    if (mcpServersLoaded.value && !force) return
-    mcpServersLoading.value = true
-    mcpServersError.value = null
-    try {
-      mcpServers.value = await api.listMcpServers()
-      mcpServersLoaded.value = true
-    } catch (error) {
-      mcpServersError.value = errorMessage(error)
-    } finally {
-      mcpServersLoading.value = false
-    }
-  }
-
-  async function setMcpServerPublished(
-    serverId: string,
-    published: boolean,
-  ): Promise<McpServer> {
-    const current = mcpServers.value.find((server) => server.id === serverId)
-    if (!current) {
-      throw new Error('MCP server not found.')
-    }
-    if (mcpServerUpdatingIds.value[serverId]) return current
-    mcpServerUpdatingIds.value[serverId] = true
-    try {
-      const updated = await api.setMcpServerPublished(serverId, published)
-      mcpServers.value = mcpServers.value.map((server) =>
-        server.id === serverId ? updated : server,
-      )
-      return updated
-    } finally {
-      mcpServerUpdatingIds.value[serverId] = false
     }
   }
 
@@ -420,15 +399,13 @@ export const useConsoleStore = defineStore('console', () => {
     connectorsLoading,
     connectorsError,
     connectorUpdatingIds,
-    taskTemplates,
-    taskTemplatesLoaded,
-    taskTemplatesLoading,
-    taskTemplatesError,
-    mcpServers,
-    mcpServersLoaded,
-    mcpServersLoading,
-    mcpServersError,
-    mcpServerUpdatingIds,
+    openMetadataDomains,
+    openMetadataDomainsLoaded,
+    openMetadataDomainsLoading,
+    openMetadataDomainsError,
+    openMetadataDatasetsByDomain,
+    openMetadataDatasetsLoading,
+    openMetadataDatasetsErrors,
     init,
     ensureTask,
     ensureExpert,
@@ -444,12 +421,11 @@ export const useConsoleStore = defineStore('console', () => {
     clearSchemaInferingError,
     previewSchemaInfering,
     applySchemaInfering,
+    ensureOpenMetadataDomains,
+    ensureOpenMetadataDatasets,
     ensureConnectors,
     addConnector,
     editConnector,
     setConnectorPublished,
-    ensureTaskTemplates,
-    ensureMcpServers,
-    setMcpServerPublished,
   }
 })

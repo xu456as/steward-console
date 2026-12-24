@@ -10,13 +10,13 @@ import type {
   ExpertDetail,
   ExpertSummary,
   ExtractConceptsResult,
-  McpServer,
+  OpenMetadataDataset,
+  OpenMetadataDomain,
   SchemaInferingConflict,
   SchemaInferingInput,
   SendMessageResult,
   TaskDetail,
   TaskSummary,
-  TaskTemplate,
 } from '@/types'
 
 export const httpApi: ConsoleApi = {
@@ -76,12 +76,20 @@ export const httpApi: ConsoleApi = {
       method: 'POST',
     })
   },
-  getSchemaInferingPreview(expertId, connectorIds) {
+  listOpenMetadataDomains() {
+    return request<OpenMetadataDomain[]>('/openmetadata/domains')
+  },
+  listOpenMetadataDatasets(domainId) {
+    return request<OpenMetadataDataset[]>(
+      `/openmetadata/domains/${encodeURIComponent(domainId)}/datasets`,
+    )
+  },
+  getSchemaInferingPreview(expertId, datasetIds) {
     return request<SchemaInferingConflict[]>(
       `/experts/${encodeURIComponent(expertId)}/schema-infering/preview`,
       {
         method: 'POST',
-        body: JSON.stringify({ connectorIds }),
+        body: JSON.stringify({ datasetIds }),
       },
     )
   },
@@ -117,18 +125,6 @@ export const httpApi: ConsoleApi = {
         body: JSON.stringify({ published }),
       },
     )
-  },
-  listTaskTemplates() {
-    return request<TaskTemplate[]>('/task-templates')
-  },
-  listMcpServers() {
-    return request<McpServer[]>('/mcp-servers')
-  },
-  setMcpServerPublished(serverId, published) {
-    return request<McpServer>(`/mcp-servers/${encodeURIComponent(serverId)}/published`, {
-      method: 'PATCH',
-      body: JSON.stringify({ published }),
-    })
   },
 }
 
